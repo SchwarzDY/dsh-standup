@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build output (rebuilt via npm run build / prepack)
+# Note: remove lib/ below if your team wants GitHub direct-install (`dsh plugin add github:...`) without a build step
+lib/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor / IDE
+.vscode/
+.idea/
+
+# Local env & generated standup exports
+.env
+.env.local
+standup-*.md

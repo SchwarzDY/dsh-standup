@@ -1,0 +1,101 @@
+# dsh-standup
+
+**DeepSeek Harness (DSH) 每日开工简报插件** —— 打开项目 1 分钟内回答：“我上次做到哪了，现在先接什么？”
+
+> 课程小组项目仓库：[`SchwarzDY/dsh-standup`](https://github.com/SchwarzDY/dsh-standup)
+
+## 为什么做这个插件
+
+隔天回到项目、跨项目切换，或临时接手队友进度时，往往需要同时翻 Git 提交、工作区未提交文件、TODO 注释和历史对话。`dsh-standup` 把这些分散信息整理成**一屏面向“接续工作”的短简报**，并明确标出**可能已过期的阻塞项**，而不是把昨天的一次报错直接当成今天仍然失败。
+
+## 核心能力
+
+- **双入口触发**：
+  - 斜杠命令 `/standup`（基于 `@deepseek-ai/dsh-commands`，不污染模型对话上下文，也不自动弹窗打扰）
+  - Agent 工具 `generate_standup`（基于 `@deepseek-ai/dsh-tools`，可直接自然语言提问“我上次做到哪了，现在先接什么？”）
+- **一屏短简报结构**：
+  - **上次做到哪了**：近期提交与会话进展摘要
+  - **尚未解决的问题**：为阻塞项打上 `[仍需处理]` / `[待确认]` / `[可能已过期]` 状态标记并附依据
+  - **现在先接什么**：具体可执行的恢复步骤
+  - **原始出处**：关联的 Commit、文件与会话标识，方便快速核查
+- **一键导出**：
+  - `--copy`：复制简报 Markdown 到系统剪贴板（Windows 下使用 UTF-8 PowerShell `Set-Clipboard`，避免中文乱码）
+  - `--save [路径]`：导出为 `.md` 文件（默认 `standup-YYYY-MM-DD.md`）
+- **审慎降级**：非 Git 仓库、无提交记录、无历史会话或模型不可用时均自动降级并明确提示，不编造进展。
+
+## 效果演示
+
+> 待 C / D 真实采集与生成模块合入后，在此补充真实 DSH 演示截图 / GIF（建议放在 `assets/demo.gif`）。
+>
+> ```markdown
+> ![dsh-standup demo](./assets/demo.gif)
+> ```
+
+## 安装方式
+
+要求：`Node.js >= 20`，DeepSeek Harness (`@deepseek-ai/dsh`) `>= 0.2.0-rc.1`。
+
+```bash
+# 从 GitHub 安装到 DSH web profile（发布前请确认仓库含构建产物或通过 npm 安装）
+dsh plugin --profile web add github:SchwarzDY/dsh-standup
+
+# 或发布到 npm 后直接安装
+dsh plugin --profile web add dsh-standup
+```
+
+安装完成后重启 `dsh web` 即可生效。
+
+## 使用说明
+
+在 DSH 聊天框输入 `/standup`：
+
+```text
+/standup                              # 生成当前工作区的开工简报
+/standup --days 3                     # 回溯最近 3 天
+/standup --copy                       # 生成并复制到剪贴板
+/standup --save                       # 生成并保存为 standup-YYYY-MM-DD.md
+/standup --save notes/standup.md      # 生成并保存到指定路径
+/standup --demo stale                 # 使用内置 Mock 场景预览（normal | stale | empty | fallback）
+/standup --help                       # 查看命令帮助
+```
+
+或者直接对 DSH Agent 说：
+- “帮我生成今天的开工简报”
+- “我上次做到哪了？现在先接什么？顺便把简报保存成 md 文件”
+
+## 项目架构与三人分工
+
+本项目基于 DSH 官方 **Cordis** 插件架构（`cordis.patch.yml` + `package.json` `dsh.bundle` + ESM/TypeScript），按数据流清晰拆分为三个互不冲突的模块：
+
+```text
+src/
+├── types.ts                  # 共享数据契约 (C -> D -> E)
+├── index.ts                  # Cordis 插件入口 (name / inject / apply)
+├── collector/                # [人员 C] Git 日志、工作区变更、DSH 会话历史采集
+│   └── index.ts
+├── generator/                # [人员 D] 进展归纳、阻塞新鲜度校验、模型摘要润色与降级
+│   ├── index.ts
+│   └── mock.ts               # 内置 4 种 Mock 演示场景，支持并行开发与答辩回放
+└── presentation/             # [人员 E] /standup 命令、Tool 封装、格式化渲染、复制与 .md 导出
+    ├── args.ts
+    ├── command.ts
+    ├── exporter.ts
+    ├── formatter.ts
+    └── tool.ts
+```
+
+详细协作步骤与分支约定见 [docs/team-workflow.md](./docs/team-workflow.md)，AI 协作过程中的检查与修正记录见 [docs/ai-review-log.md](./docs/ai-review-log.md)。
+
+## 本地开发与验证
+
+```bash
+npm install
+npm run typecheck   # TypeScript 类型检查
+npm run build       # 编译到 lib/
+npm test            # 运行全部单元测试与插件契约测试
+npm run check       # 一键执行 typecheck + build + test
+```
+
+## License
+
+[MIT](./LICENSE) © 2026 SchwarzDY and `dsh-standup` contributors

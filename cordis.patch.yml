@@ -1,0 +1,4 @@
+# dsh bundle patch: inserts dsh-standup into a DSH profile's layer stack.
+- insert:
+    - id: standup
+      name: 'dsh-standup'
