@@ -45,6 +45,10 @@ export interface CollectedSessionSnippet {
   timestamp: string
   role: 'user' | 'assistant' | 'system'
   excerpt: string
+  /** Raw event sequence in the owning DSH session; optional for older producers and mocks. */
+  seq?: number
+  /** A failed tool result is evidence of a past failure, not proof of a current blocker. */
+  kind?: 'message' | 'tool-failure'
 }
 
 /**
