@@ -19,6 +19,8 @@ export interface StandupOptions {
    * or for deterministic course-demo playback.
    */
   demo?: StandupDemoScenario
+  /** Provider and model selected for the invoking DSH Agent. */
+  modelRoute?: { provider: string; model: string }
   /** Cooperative cancellation signal from DSH runtime. */
   signal?: AbortSignal
 }
@@ -106,10 +108,14 @@ export interface StandupResult {
   workspace: string
   /** Whether this brief came from real data, LLM-degraded local data, or mock data. */
   sourceMode: 'live' | 'fallback' | 'mock'
+  /** Daily/weekly variants selected by the existing 1-day or 7-day lookback. */
+  period?: 'daily' | 'weekly'
   /** Structured sections for one-screen rendering and potential future sidebar cards. */
   sections: {
     /** What was worked on most recently ("上次做到哪了"). */
     lastProgress: string[]
+    /** Current working-tree changes and recent session leads, when collected. */
+    inProgress?: string[]
     /** Unresolved problems or blockers with explicit freshness state ("尚未解决的问题"). */
     openBlockers: StandupBlocker[]
     /** Concrete, prioritized next steps to resume work ("现在先接什么"). */

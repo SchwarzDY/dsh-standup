@@ -37,7 +37,14 @@ function formatBlocker(blocker: StandupBlocker): string {
 
 function formatSource(source: StandupSource): string {
   const kind = SOURCE_KIND_LABELS[source.kind]
-  return `- ${kind} \`${source.ref}\` — ${source.label}`
+  return `- ${kind} ${codeSpan(source.ref)} — ${source.label}`
+}
+
+function codeSpan(value: string): string {
+  const line = value.replace(/[\r\n]/gu, ' ')
+  if (!line.includes('`')) return `\`${line}\``
+  const fence = '`'.repeat(Math.max(...(line.match(/`+/gu) ?? []).map(ticks => ticks.length)) + 1)
+  return `${fence} ${line} ${fence}`
 }
 
 /**
@@ -48,7 +55,7 @@ export function renderStandupMarkdown(result: Omit<StandupResult, 'markdown'>): 
   const lines: string[] = [
     `# ${result.title}`,
     '',
-    `> 工作区：\`${result.workspace}\` · 模式：${MODE_LABELS[result.sourceMode]}`,
+    `> 工作区：${codeSpan(result.workspace)} · 模式：${MODE_LABELS[result.sourceMode]}`,
   ]
 
   if (result.warnings.length > 0) {
@@ -58,13 +65,19 @@ export function renderStandupMarkdown(result: Omit<StandupResult, 'markdown'>): 
     }
   }
 
-  lines.push('', '## 上次做到哪了')
+  lines.push('', result.sections.inProgress ? '## 上次做到哪了（完成事项）' : '## 上次做到哪了')
   if (result.sections.lastProgress.length === 0) {
-    lines.push('- 暂未检测到最近一次提交或会话进展。')
+    lines.push(result.sections.inProgress ? '- 所选时段没有可确认的完成事项。' : '- 暂未检测到最近一次提交或会话进展。')
   } else {
     for (const item of result.sections.lastProgress) {
       lines.push(`- ${item}`)
     }
+  }
+
+  if (result.sections.inProgress) {
+    lines.push('', '## 进行中事项')
+    const items = result.sections.inProgress.map(item => `- ${item}`)
+    lines.push(...(items.length ? items : ['- 暂无未提交改动或近期会话线索。']))
   }
 
   lines.push('', '## 尚未解决的问题')
@@ -76,7 +89,8 @@ export function renderStandupMarkdown(result: Omit<StandupResult, 'markdown'>): 
     }
   }
 
-  lines.push('', '## 现在先接什么')
+  const planLabel = result.period === 'daily' ? '（明日计划）' : result.period === 'weekly' ? '（下周计划）' : ''
+  lines.push('', `## 现在先接什么${planLabel}`)
   if (result.sections.nextSteps.length === 0) {
     lines.push('- 暂无自动推荐的下一步，请根据当前任务列表继续推进。')
   } else {

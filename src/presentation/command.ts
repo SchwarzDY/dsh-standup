@@ -58,6 +58,7 @@ export function createStandupCommandDefinition(
           cwd,
           days: parsed.value.days,
           demo: parsed.value.demo,
+          modelRoute: parsed.value.demo === undefined ? invocation.agent?.model?.current?.() : undefined,
           signal: invocation.signal,
         })
 

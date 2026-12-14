@@ -14,9 +14,10 @@
   - 斜杠命令 `/standup`（基于 `@deepseek-ai/dsh-commands`，不污染模型对话上下文，也不自动弹窗打扰）
   - Agent 工具 `generate_standup`（基于 `@deepseek-ai/dsh-tools`，可直接自然语言提问“我上次做到哪了，现在先接什么？”）
 - **一屏短简报结构**：
-  - **上次做到哪了**：近期提交与会话进展摘要
+  - **上次做到哪了**：按新功能、Bug 修复、重构、文档等类别归纳已提交工作
+  - **进行中事项**：未提交改动与待核对的会话线索
   - **尚未解决的问题**：为阻塞项打上 `[仍需处理]` / `[待确认]` / `[可能已过期]` 状态标记并附依据
-  - **现在先接什么**：具体可执行的恢复步骤
+  - **现在先接什么**：从变更文件中的 TODO 和 FIXME 注释提取计划，并附文件和行号
   - **原始出处**：关联的 Commit、文件与会话标识，方便快速核查
 - **一键导出**：
   - `--copy`：复制简报 Markdown 到系统剪贴板（Windows 下使用 UTF-8 PowerShell `Set-Clipboard`，避免中文乱码）
@@ -51,6 +52,8 @@ dsh plugin --profile web add dsh-standup
 
 ```text
 /standup                              # 生成当前工作区的开工简报
+/standup --days 1                     # 开发日报，回溯最近 24 小时
+/standup --days 7 --save              # 开发周报，回溯最近 7 天并导出
 /standup --days 3                     # 回溯最近 3 天
 /standup --copy                       # 生成并复制到剪贴板
 /standup --save                       # 生成并保存为 standup-YYYY-MM-DD.md
@@ -58,6 +61,8 @@ dsh plugin --profile web add dsh-standup
 /standup --demo stale                 # 使用内置 Mock 场景预览（normal | stale | empty | fallback）
 /standup --help                       # 查看命令帮助
 ```
+
+有近期提交且当前 Agent 已选择模型时，插件会把提交标题交给 DSH 模型生成一段摘要。模型不可用时仍会输出本地分类、进行中事项、计划和出处。
 
 或者直接对 DSH Agent 说：
 - “帮我生成今天的开工简报”
@@ -75,6 +80,8 @@ src/
 │   └── index.ts
 ├── generator/                # [人员 D] 进展归纳、阻塞新鲜度校验、模型摘要润色与降级
 │   ├── index.ts
+│   ├── report.ts             # 基于采集数据生成结构化简报
+│   ├── model.ts              # 使用 Agent 选定的 DSH 模型润色提交摘要
 │   └── mock.ts               # 内置 4 种 Mock 演示场景，支持并行开发与答辩回放
 └── presentation/             # [人员 E] /standup 命令、Tool 封装、格式化渲染、复制与 .md 导出
     ├── args.ts
