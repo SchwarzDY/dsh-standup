@@ -55,3 +55,26 @@ test('collector projects matching historical sessions with event provenance', as
     assert.equal(data.sessions[0].sessionId, 'same')
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
+
+test('collector handles newly initialized empty Git repos and non-ASCII filenames', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'standup-empty-git-'))
+  try {
+    git(cwd, 'init')
+    git(cwd, 'config', 'user.name', 'Tester')
+    git(cwd, 'config', 'user.email', 'test@example.test')
+    await writeFile(join(cwd, 'draft_note.ts'), '// TODO: first task before initial commit\n')
+    const unborn = await collectStandupData(undefined, { cwd, days: 1 })
+    assert.equal(unborn.isGitRepo, true)
+    assert.deepEqual(unborn.commits, [])
+    assert.deepEqual(unborn.uncommittedChanges, [{ path: 'draft_note.ts', status: 'untracked' }])
+    assert.match(unborn.todos[0], /draft_note\.ts:1:.*first task/)
+    assert.ok(!unborn.warnings.some(w => /提交历史读取失败|数据部分读取失败/.test(w)))
+
+    await writeFile(join(cwd, '中文说明.md'), '# 测试\n')
+    git(cwd, 'add', '中文说明.md')
+    git(cwd, 'commit', '-m', 'docs: add chinese readme')
+    const committed = await collectStandupData(undefined, { cwd, days: 1 })
+    assert.equal(committed.commits.length, 1)
+    assert.deepEqual(committed.commits[0].filesChanged, ['中文说明.md'])
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})

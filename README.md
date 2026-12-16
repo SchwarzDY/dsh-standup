@@ -17,12 +17,12 @@
   - **上次做到哪了**：按新功能、Bug 修复、重构、文档等类别归纳已提交工作
   - **进行中事项**：未提交改动与待核对的会话线索
   - **尚未解决的问题**：为阻塞项打上 `[仍需处理]` / `[待确认]` / `[可能已过期]` 状态标记并附依据
-  - **现在先接什么**：从变更文件中的 TODO 和 FIXME 注释提取计划，并附文件和行号
+  - **现在先接什么**：从变更文件中的 TODO/FIXME 注释提取计划（附文件和行号）；无注释时基于未解阻塞与未提交改动给出标注“（建议）”的恢复提示
   - **原始出处**：关联的 Commit、文件与会话标识，方便快速核查
 - **一键导出**：
   - `--copy`：复制简报 Markdown 到系统剪贴板（Windows 下使用 UTF-8 PowerShell `Set-Clipboard`，避免中文乱码）
   - `--save [路径]`：导出为 `.md` 文件（默认 `standup-YYYY-MM-DD.md`）
-- **审慎降级**：非 Git 仓库、无提交记录、无历史会话或模型不可用时均自动降级并明确提示，不编造进展。
+- **审慎降级与轻量化**：非 Git 仓库、空仓库（0 commit）、无历史会话或模型不可用时均自动降级并明确提示，不编造进展；同时兼容 DSH `web` 与 `headless` profile，无需额外前端打包依赖。
 
 ## 效果演示
 
@@ -37,7 +37,7 @@
 要求：`Node.js >= 20`，DeepSeek Harness (`@deepseek-ai/dsh`) `>= 0.2.0-rc.1`。
 
 ```bash
-# 从 GitHub 安装到 DSH web profile（发布前请确认仓库含构建产物或通过 npm 安装）
+# 直接从 GitHub 安装到 DSH web profile（仓库已包含预编译 lib/ 产物）
 dsh plugin --profile web add github:SchwarzDY/dsh-standup
 
 # 或发布到 npm 后直接安装
@@ -51,10 +51,9 @@ dsh plugin --profile web add dsh-standup
 在 DSH 聊天框输入 `/standup`：
 
 ```text
-/standup                              # 生成当前工作区的开工简报
+/standup                              # 生成当前工作区的开工简报（默认回溯最近 3 天）
 /standup --days 1                     # 开发日报，回溯最近 24 小时
 /standup --days 7 --save              # 开发周报，回溯最近 7 天并导出
-/standup --days 3                     # 回溯最近 3 天
 /standup --copy                       # 生成并复制到剪贴板
 /standup --save                       # 生成并保存为 standup-YYYY-MM-DD.md
 /standup --save notes/standup.md      # 生成并保存到指定路径
@@ -77,7 +76,9 @@ src/
 ├── types.ts                  # 共享数据契约 (C -> D -> E)
 ├── index.ts                  # Cordis 插件入口 (name / inject / apply)
 ├── collector/                # [人员 C] Git 日志、工作区变更、DSH 会话历史采集
-│   └── index.ts
+│   ├── index.ts
+│   ├── git.ts
+│   └── session.ts
 ├── generator/                # [人员 D] 进展归纳、阻塞新鲜度校验、模型摘要润色与降级
 │   ├── index.ts
 │   ├── report.ts             # 基于采集数据生成结构化简报
@@ -88,7 +89,8 @@ src/
     ├── command.ts
     ├── exporter.ts
     ├── formatter.ts
-    └── tool.ts
+    ├── tool.ts
+    └── workspace.ts          # 从 DSH Agent (`agent.session.header.cwd`) 解析当前工作区
 ```
 
 详细协作步骤与分支约定见 [docs/team-workflow.md](./docs/team-workflow.md)，AI 协作过程中的检查与修正记录见 [docs/ai-review-log.md](./docs/ai-review-log.md)。

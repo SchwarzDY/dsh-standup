@@ -12,24 +12,11 @@ import type { StandupService } from '../types.ts'
 import { parseStandupArgs, STANDUP_USAGE } from './args.ts'
 import { executeExports, type ClipboardCommandRunner } from './exporter.ts'
 import { formatExportFooter } from './formatter.ts'
+import { resolveWorkspaceCwd } from './workspace.ts'
 
 export interface RegisterStandupCommandOptions {
   cwd?: string
   runClipboardCommand?: ClipboardCommandRunner
-}
-
-/** Best-effort workspace lookup from the DSH agent object, falling back to `process.cwd()`. */
-function resolveWorkspaceCwd(agent: unknown, fallbackCwd?: string): string {
-  if (fallbackCwd) return fallbackCwd
-  if (agent && typeof agent === 'object') {
-    const record = agent as Record<string, unknown>
-    for (const key of ['cwd', 'workspace', 'workspacePath', 'rootDir']) {
-      if (typeof record[key] === 'string' && record[key].trim().length > 0) {
-        return record[key]
-      }
-    }
-  }
-  return process.cwd()
 }
 
 export function createStandupCommandDefinition(

@@ -4,12 +4,14 @@ import type { StandupCollectedData, StandupOptions } from '../types.ts'
 import { collectGit } from './git.ts'
 import { collectSessions } from './session.ts'
 
+export const DEFAULT_STANDUP_DAYS = 3
+
 export async function collectStandupData(
   ctx: Context | undefined,
   options: StandupOptions = {},
 ): Promise<StandupCollectedData> {
   const workspace = options.cwd ?? process.cwd()
-  const days = Math.max(1, Math.min(Math.trunc(options.days ?? 30), 30))
+  const days = Math.max(1, Math.min(Math.trunc(options.days ?? DEFAULT_STANDUP_DAYS), 30))
   const from = Date.now() - days * 24 * 60 * 60 * 1000
   const [git, session] = await Promise.all([
     collectGit(workspace, from, options.signal),

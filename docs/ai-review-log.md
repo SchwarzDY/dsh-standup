@@ -45,3 +45,19 @@
 - 初步设计把模型调用表示为一次返回字符串的请求。对照锁定版本 `@deepseek-ai/dsh-llm@0.2.2-rc.5` 和 `@deepseek-ai/dsh-agent` 的类型声明后，确认模型路由来自 `agent.model.current()`，而 `ctx.llm.stream()` 返回增量文本与终止状态。
 - 将模型调用限制为提交标题润色。只有终止状态为 `stop` 且有文本时才展示摘要。缺少服务、超时、异常终止或空输出时保留本地 Markdown，并标明已降级。
 - 用模拟模型流验证成功、部分输出后失败、空输出、超时与取消。用临时 Git 仓库验证日报和周报的时间范围及命令传入的模型路由。
+
+### #4 [2026-12-16] 联调审查修复：真实会话目录解析、空 Git 仓库边界、推理模型预算与 GitHub 直装产物（记录人：E）
+- **阶段 / 模块**：C + D + E 合并后全链路审查与集成测试（`src/presentation/`、`src/collector/git.ts`、`src/generator/model.ts`、`src/generator/report.ts`、`.gitignore`）
+- **原本的实现问题**：
+  1. 早期交互层猜测工作区在 `agent.cwd`，`tool.ts` 直接使用 `process.cwd()`；
+  2. `src/collector/git.ts` 将 `git log` 与 `git status`/TODO 扫描放在同一个 `try/catch` 内，新初始化 0 commit 仓库会因 `git log` 报错跳过工作区状态，且未关闭 `core.quotepath` 导致中文文件名被八进制转义；
+  3. `src/generator/model.ts` 设定的 `maxTokens: 384` 与 `8_000ms` 超时对推理模型偏紧；未传 `--days` 时默认拉取 30 天记录，且无 TODO 注释时“现在先接什么”为空；
+  4. `.gitignore` 忽略了 `lib/` 且未配置构建生命周期，按 README 执行 `dsh plugin add github:SchwarzDY/dsh-standup` 会因缺少 `lib/index.js` 失败。
+- **人工检查发现的问题**：对照 `@deepseek-ai/dsh-agent`、`@deepseek-ai/dsh-session`、`@deepseek-ai/dsh-session-query@0.2.2-rc.5` 真实类型定义以及 `dsh-find-plugin` 的仓库发布结构逐项核查后定位出以上 4 类联调隐患。
+- **修正方案**：
+  1. 新增 `src/presentation/workspace.ts`，统一从 `agent.session.header.cwd` 读取真实会话工作区并接入 `/standup` 与 `generate_standup`；
+  2. 拆分 `git.ts` 中 `branch`/`log`/`status+todos` 的错误处理，先用 `git rev-parse --verify HEAD` 判断空仓库，并增加 `-c core.quotepath=false`；默认回溯收窄为 3 天；
+  3. 放宽模型摘要至 `maxTokens: 1024`、`15_000ms` 并在中止时关闭流迭代器；在无 TODO 时补充带“（建议）”标记的兜底建议，去重非 Git 重复告警，保留 `snake_case` 路径可读性；
+  4. 取消 `.gitignore` 对 `lib/` 的忽略并随源码提交构建产物，补充覆盖上述全部场景的单元测试与 C+D+E 端到端集成测试。
+
+<!-- 人员 C 请在提交最终作业前在此下方补充一条采集层开发中的 AI 协作核查记录（#5） -->

@@ -1,12 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const { apply, name, inject } = await import(new URL('../lib/index.js', import.meta.url).href)
+const { apply, name, inject, resolveWorkspaceCwd } = await import(new URL('../lib/index.js', import.meta.url).href)
 
-function createMockContext({ withCommands = true } = {}) {
+function createMockContext({ withCommands = true, services = {} } = {}) {
   let registeredTool = null
   let registeredCommand = null
 
@@ -34,7 +35,10 @@ function createMockContext({ withCommands = true } = {}) {
         cb(ctx)
       }
     },
-    get: (serviceName) => (serviceName === 'commands' && withCommands ? ctx.commands : undefined),
+    get: (serviceName) => {
+      if (serviceName === 'commands') return withCommands ? ctx.commands : undefined
+      return services[serviceName]
+    },
   }
 
   return {
@@ -111,4 +115,91 @@ test('apply still loads cleanly in headless profiles without commands service', 
   apply(ctx)
   assert.ok(getTool(), 'tool should still register without commands service')
   assert.equal(getCommand(), null)
+})
+
+test('end-to-end C+D+E flow resolves workspace from agent.session.header.cwd for both command and tool', async () => {
+  const repoDir = await mkdtemp(join(tmpdir(), 'dsh-standup-e2e-'))
+  const git = (...args) => execFileSync('git', ['-C', repoDir, ...args], { stdio: 'ignore' })
+  try {
+    git('init')
+    git('config', 'user.name', 'Student')
+    git('config', 'user.email', 'student@example.test')
+    await writeFile(join(repoDir, 'app_core.ts'), 'export const ready = true\n', 'utf8')
+    git('add', 'app_core.ts')
+    git('commit', '-m', 'feat(core): add initial app module')
+    await writeFile(join(repoDir, 'app_core.ts'), 'export const ready = true\n// TODO: add retry test\n', 'utf8')
+
+    const now = Date.now()
+    const services = {
+      sessionQuery: {
+        async listSessions() {
+          return [{ header: { id: 'sess-e2e', cwd: repoDir, createdAt: now - 60_000 } }]
+        },
+        async readSession() {
+          return {
+            events: [
+              {
+                type: 'user/message',
+                seq: 1,
+                time: now - 30_000,
+                data: { source: { kind: 'user' }, content: [{ type: 'text', text: '正在联调 app_core.ts' }] },
+              },
+            ],
+          }
+        },
+      },
+      llm: {
+        stream: async function* () {
+          yield { type: 'text-delta', index: 0, text: '已完成核心模块初始化，待补充重试测试。' }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+    }
+
+    const clipboardCalls = []
+    const { ctx, getTool, getCommand } = createMockContext({ withCommands: true, services })
+    // Deliberately omit config.cwd so both command and tool must read agent.session.header.cwd
+    apply(ctx, {
+      runClipboardCommand: async (_cmd, _args, input) => {
+        clipboardCalls.push(input)
+      },
+    })
+
+    const fakeAgent = {
+      session: { header: { cwd: repoDir } },
+      model: { current: () => ({ provider: 'deepseek', model: 'deepseek-chat' }) },
+    }
+    assert.equal(resolveWorkspaceCwd(fakeAgent), repoDir)
+
+    // 1. /standup command end-to-end
+    const cmdRes = await getCommand().handler({
+      commandId: 'cmd-e2e',
+      agent: fakeAgent,
+      rawInput: ' --copy --save e2e-brief.md',
+      attachments: [],
+      signal: new AbortController().signal,
+    })
+    assert.equal(cmdRes.kind, 'success')
+    assert.match(cmdRes.text, /模型摘要：已完成核心模块初始化/)
+    assert.match(cmdRes.text, /add initial app module/)
+    assert.match(cmdRes.text, /未提交修改：app_core\.ts/)
+    assert.match(cmdRes.text, /正在联调 app_core\.ts/)
+    assert.match(cmdRes.text, /add retry test/)
+    assert.equal(clipboardCalls.length, 1)
+
+    const saved = await readFile(join(repoDir, 'e2e-brief.md'), 'utf8')
+    assert.match(saved, /开工简报/)
+
+    // 2. generate_standup tool end-to-end
+    const toolOut = await getTool().execute(
+      { days: 1 },
+      { agent: fakeAgent, signal: new AbortController().signal },
+    )
+    const rendered = getTool().output.render({}, toolOut).map((block) => block.text).join('')
+    assert.match(rendered, /开发日报/)
+    assert.match(rendered, /模型摘要：已完成核心模块初始化/)
+    assert.match(rendered, /add retry test/)
+  } finally {
+    await rm(repoDir, { recursive: true, force: true })
+  }
 })

@@ -40,5 +40,5 @@ npm run check
 - [ ] 验证 4 个边界场景：正常项目 / 过期阻塞 / 非 Git 目录 / 模型断网降级
 - [ ] 录制 15~30 秒使用 GIF 放到 `assets/demo.gif` 并更新 `README.md`
 - [ ] 补全 `docs/ai-review-log.md` 中三人的 AI 协作核查与修正记录
-- [ ] 确认 `npm pack --dry-run` 包含 `lib/`、`cordis.patch.yml`、`README.md`、`LICENSE`；如直接供 `dsh plugin add github:...` 安装，确认构建产物策略
+- [x] 确认 `npm pack --dry-run` 包含 `lib/`、`cordis.patch.yml`、`README.md`、`LICENSE`，并已将 `lib/` 随仓库提交以支持 `dsh plugin add github:SchwarzDY/dsh-standup` 直装
 - [ ] 给 GitHub 仓库添加 topic：`dsh-plugin`

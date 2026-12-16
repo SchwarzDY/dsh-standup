@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { generateStandup, generateStandupFromData } from '../lib/generator/index.js'
+import { MODEL_SUMMARY_TIMEOUT_MS } from '../lib/generator/model.js'
 import { createStandupCommandDefinition } from '../lib/presentation/command.js'
 import { renderStandupMarkdown } from '../lib/presentation/formatter.js'
 
@@ -174,7 +175,7 @@ test('a stalled model is aborted after the deadline and the report still renders
   const input = data({ commits: [commit('c000012', 'docs: describe fallback', ['README.md'])] })
   const pending = generateStandupFromData(input, { modelRoute }, ctx)
   assert.equal(requestSignal.aborted, false)
-  t.mock.timers.tick(8_000)
+  t.mock.timers.tick(MODEL_SUMMARY_TIMEOUT_MS)
   const result = await pending
   assert.equal(requestSignal.aborted, true)
   assert.equal(result.sourceMode, 'fallback')
@@ -215,4 +216,34 @@ test('/standup --days 1 and --days 7 use real Git windows and the invoking agent
   } finally {
     await rm(cwd, { recursive: true, force: true })
   }
+})
+
+test('report adds fallback next-step suggestions, preserves snake_case paths, and deduplicates non-Git warnings', async () => {
+  const input = data({
+    isGitRepo: false,
+    warnings: ['Git 仓库不可用：fatal: not a git repository', 'DSH sessionQuery 服务不可用，已跳过历史会话。'],
+    uncommittedChanges: [{ path: 'src/user_auth.ts', status: 'modified' }],
+    sessions: [
+      {
+        sessionId: 'session-4',
+        seq: 1,
+        role: 'system',
+        kind: 'tool-failure',
+        timestamp: collectedAt,
+        excerpt: '工具 test 失败：_emphasis_ in src/user_auth.ts',
+      },
+    ],
+  })
+  const result = await generateStandupFromData(input)
+  // Deduplicates collector's raw Git error while retaining clean notice and sessionQuery notice
+  const gitWarnings = result.warnings.filter(w => w.includes('Git'))
+  assert.equal(gitWarnings.length, 1)
+  assert.ok(result.warnings.some(w => w.includes('sessionQuery')))
+  // Preserves snake_case path readability while escaping standalone _emphasis_
+  assert.match(result.markdown, /未提交修改：src\/user_auth\.ts/)
+  assert.match(result.markdown, /\\_emphasis\\_/)
+  // Generates clearly labeled fallback suggestions when no TODO comments exist
+  assert.equal(result.sections.nextSteps.length, 2)
+  assert.match(result.sections.nextSteps[0], /复验.*（建议）/)
+  assert.match(result.sections.nextSteps[1], /未提交改动.*src\/user_auth\.ts.*（建议）/)
 })

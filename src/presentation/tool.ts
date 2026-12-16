@@ -11,6 +11,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { StandupDemoScenario, StandupExportOutcome, StandupResult, StandupService } from '../types.ts'
 import { executeExports, type ClipboardCommandRunner } from './exporter.ts'
 import { formatExportFooter } from './formatter.ts'
+import { resolveWorkspaceCwd } from './workspace.ts'
 
 export interface RegisterStandupToolOptions {
   cwd?: string
@@ -67,7 +68,7 @@ export function registerStandupTool(
         },
       },
       execute: async (args, exec) => {
-        const cwd = options.cwd ?? process.cwd()
+        const cwd = resolveWorkspaceCwd(exec?.agent, options.cwd)
         const days = typeof args.days === 'number'
           ? Math.max(1, Math.min(Math.trunc(args.days), 30))
           : undefined

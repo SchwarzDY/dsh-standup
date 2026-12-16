@@ -121,7 +121,7 @@ export function formatExportFooter(outcome: StandupExportOutcome): string {
   }
   if (outcome.saved) {
     if (outcome.saved.ok && outcome.saved.filePath) {
-      lines.push(`- 文件导出：已保存至 \`${outcome.saved.filePath}\``)
+      lines.push(`- 文件导出：已保存至 ${codeSpan(outcome.saved.filePath)}`)
     } else {
       lines.push(`- 文件导出：保存失败（${outcome.saved.error ?? '未知原因'}）`)
     }

@@ -1,9 +1,9 @@
 # Dependencies
 node_modules/
 
-# Build output (rebuilt via npm run build / prepack)
-# Note: remove lib/ below if your team wants GitHub direct-install (`dsh plugin add github:...`) without a build step
-lib/
+# NOTE: `lib/` is intentionally tracked in Git so users can install directly via
+# `dsh plugin --profile web add github:SchwarzDY/dsh-standup` without needing TypeScript.
+# Always run `npm run check` (which rebuilds `lib/`) before committing changes under `src/`.
 
 # Logs & OS files
 *.log

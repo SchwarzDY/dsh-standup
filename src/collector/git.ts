@@ -10,10 +10,19 @@ const MAX_TODO_FILES = 20
 const MAX_FILE_BYTES = 128_000
 
 async function runGit(cwd: string, args: string[], signal?: AbortSignal): Promise<string> {
-  const { stdout } = await exec('git', ['-C', cwd, ...args], {
+  const { stdout } = await exec('git', ['-C', cwd, '-c', 'core.quotepath=false', ...args], {
     encoding: 'utf8', timeout: 10_000, maxBuffer: 8 * 1024 * 1024, signal,
   })
   return stdout.trimEnd()
+}
+
+async function hasHeadCommit(root: string, signal?: AbortSignal): Promise<boolean> {
+  try {
+    await runGit(root, ['rev-parse', '--verify', 'HEAD'], signal)
+    return true
+  } catch {
+    return false
+  }
 }
 
 function parseStatus(output: string): CollectedFileChange[] {
@@ -77,22 +86,32 @@ export async function collectGit(cwd: string, from: number, signal?: AbortSignal
   }
   try {
     result.branch = (await runGit(root, ['branch', '--show-current'], signal)) || undefined
-    const ids = (await runGit(root, [
-      'log', '--no-merges', `--since=${new Date(from - 1000).toISOString()}`,
-      '--format=%H', `--max-count=${MAX_COMMITS + 1}`,
-    ], signal)).split(/\r?\n/u).filter(Boolean)
-    if (ids.length > MAX_COMMITS) result.warnings.push(`仅采集最近 ${MAX_COMMITS} 条提交。`)
-    for (const hash of ids.slice(0, MAX_COMMITS)) {
-      const [epoch, author, subject] = (await runGit(root, ['show', '-s', '--format=%ct%n%an%n%s', hash], signal)).split(/\r?\n/u)
-      const time = Number(epoch) * 1000
-      if (time < from) continue
-      const filesChanged = (await runGit(root, ['show', '--format=', '--name-only', '--no-renames', hash], signal)).split(/\r?\n/u).filter(Boolean)
-      result.commits.push({ hash, shortHash: hash.slice(0, 7), subject, author, date: new Date(time).toISOString(), filesChanged })
+  } catch (error) {
+    result.warnings.push(`Git 分支读取失败：${String(error instanceof Error ? error.message : error)}`)
+  }
+  try {
+    if (await hasHeadCommit(root, signal)) {
+      const ids = (await runGit(root, [
+        'log', '--no-merges', `--since=${new Date(from - 1000).toISOString()}`,
+        '--format=%H', `--max-count=${MAX_COMMITS + 1}`,
+      ], signal)).split(/\r?\n/u).filter(Boolean)
+      if (ids.length > MAX_COMMITS) result.warnings.push(`仅采集最近 ${MAX_COMMITS} 条提交。`)
+      for (const hash of ids.slice(0, MAX_COMMITS)) {
+        const [epoch, author, subject] = (await runGit(root, ['show', '-s', '--format=%ct%n%an%n%s', hash], signal)).split(/\r?\n/u)
+        const time = Number(epoch) * 1000
+        if (time < from) continue
+        const filesChanged = (await runGit(root, ['show', '--format=', '--name-only', '--no-renames', hash], signal)).split(/\r?\n/u).filter(Boolean)
+        result.commits.push({ hash, shortHash: hash.slice(0, 7), subject, author, date: new Date(time).toISOString(), filesChanged })
+      }
     }
+  } catch (error) {
+    result.warnings.push(`Git 提交历史读取失败：${String(error instanceof Error ? error.message : error)}`)
+  }
+  try {
     result.uncommittedChanges = parseStatus(await runGit(root, ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], signal))
     result.todos = await collectTodos(root, result.uncommittedChanges)
   } catch (error) {
-    result.warnings.push(`Git 数据部分读取失败：${String(error instanceof Error ? error.message : error)}`)
+    result.warnings.push(`Git 工作区状态读取失败：${String(error instanceof Error ? error.message : error)}`)
   }
   return result
 }

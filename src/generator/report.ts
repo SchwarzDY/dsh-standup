@@ -24,7 +24,9 @@ function excerpt(value: string, maxLength: number): string {
 
 /** Report evidence is displayed as plain inline text, even if it contains Markdown. */
 export function inlineText(value: string, maxLength = 180): string {
-  return excerpt(value, maxLength).replace(/[\\`*_~[\]<>!&]/gu, '\\$&')
+  // Keep intraword underscores (e.g. `src/user_auth.ts`) readable while still escaping
+  // word-boundary underscores (`_italic_`) and other Markdown control characters.
+  return excerpt(value, maxLength).replace(/[\\`*~[\]<>!&]|(?<!\w)_|_(?!\w)/gu, '\\$&')
 }
 
 function categorize(commit: CollectedCommit): { category: Category; subject: string } {
@@ -61,7 +63,8 @@ function mentionsFile(excerpt: string, file: string): boolean {
 }
 
 function dateTag(value: string): string {
-  const date = new Date(value)
+  const parsed = new Date(value)
+  const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -149,7 +152,23 @@ export function buildLocalReport(
     if (nextSteps.length === 5) break
   }
 
-  const warnings = data.warnings.map(warning => inlineText(warning, 250))
+  if (nextSteps.length === 0) {
+    if (openBlockers.length > 0) {
+      nextSteps.push(`优先复验上述 ${openBlockers.length} 项待确认或未解决阻塞的当前状态（建议）。`)
+    }
+    if (data.uncommittedChanges.length > 0) {
+      const sample = data.uncommittedChanges
+        .slice(0, 2)
+        .map(change => inlineText(change.path, 80))
+        .join('、')
+      nextSteps.push(`检查工作区 ${data.uncommittedChanges.length} 个未提交改动（如 ${sample}），继续完成或清理提交（建议）。`)
+    }
+  }
+
+  const rawWarnings = data.isGitRepo
+    ? data.warnings
+    : data.warnings.filter(warning => !warning.startsWith('Git 仓库不可用：'))
+  const warnings = rawWarnings.map(warning => inlineText(warning, 250))
   if (!data.isGitRepo) warnings.unshift('当前目录未检测到 Git 仓库，Git 提交与工作区变更不可用。')
   else if (commits.length === 0) warnings.push('所选时段内未采集到 Git 提交。')
   if (sessions.length === 0) warnings.push('所选时段内未采集到本工作区的 DSH 会话。')

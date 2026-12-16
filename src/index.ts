@@ -52,9 +52,10 @@ export function apply(ctx: Context, config: StandupPluginConfig = {}): void {
   }
 }
 
-export { collectStandupData } from './collector/index.ts'
-export { generateStandup } from './generator/index.ts'
+export { collectStandupData, DEFAULT_STANDUP_DAYS } from './collector/index.ts'
+export { generateStandup, generateStandupFromData } from './generator/index.ts'
 export { createMockStandupResult } from './generator/mock.ts'
+export { MODEL_SUMMARY_MAX_TOKENS, MODEL_SUMMARY_TIMEOUT_MS } from './generator/model.ts'
 export { parseStandupArgs, STANDUP_USAGE } from './presentation/args.ts'
 export {
   buildDefaultStandupFilename,
@@ -63,4 +64,5 @@ export {
   saveStandupMarkdown,
 } from './presentation/exporter.ts'
 export { formatExportFooter, renderStandupMarkdown } from './presentation/formatter.ts'
+export { resolveWorkspaceCwd } from './presentation/workspace.ts'
 export type * from './types.ts'
