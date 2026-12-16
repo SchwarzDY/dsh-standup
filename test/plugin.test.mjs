@@ -4,8 +4,12 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
+import ToolsService from '@deepseek-ai/dsh-tools'
+import CommandRuntime from '@deepseek-ai/dsh-commands'
 
-const { apply, name, inject, resolveWorkspaceCwd } = await import(new URL('../lib/index.js', import.meta.url).href)
+const standupPlugin = await import(new URL('../lib/index.js', import.meta.url).href)
+const { apply, name, inject, resolveWorkspaceCwd } = standupPlugin
 
 function createMockContext({ withCommands = true, services = {} } = {}) {
   let registeredTool = null
@@ -202,4 +206,30 @@ test('end-to-end C+D+E flow resolves workspace from agent.session.header.cwd for
   } finally {
     await rm(repoDir, { recursive: true, force: true })
   }
+})
+
+test('real Cordis + ToolsService + CommandRuntime cleanly registers and unregisters on unload', async () => {
+  const ctx = new Context()
+  ctx.provide('systemPrompt')
+  ctx.systemPrompt = { tools: () => () => {} }
+  await ctx.plugin(ToolsService)
+  await ctx.plugin(CommandRuntime)
+
+  const fiber = await ctx.plugin(standupPlugin)
+  const tools = ctx.get('tools')
+  const commands = ctx.get('commands')
+  const fakeAgent = { id: 'agent-lifecycle' }
+
+  assert.ok(tools.get('generate_standup'), 'tool registered in real ToolsService')
+  assert.ok(commands.find(fakeAgent, 'standup'), '/standup registered in real CommandRuntime')
+
+  await fiber.dispose()
+  assert.equal(tools.get('generate_standup'), undefined, 'tool unregistered on Cordis dispose')
+  assert.equal(commands.find(fakeAgent, 'standup'), undefined, '/standup unregistered on Cordis dispose')
+
+  // Verify hot-reload / re-enable succeeds cleanly without duplicate registration errors
+  const reloaded = await ctx.plugin(standupPlugin)
+  assert.ok(tools.get('generate_standup'), 'tool re-registered on reload')
+  assert.ok(commands.find(fakeAgent, 'standup'), '/standup re-registered on reload')
+  await reloaded.dispose()
 })

@@ -31,23 +31,33 @@ export function createDefaultStandupService(ctx?: Context): StandupService {
   }
 }
 
+function bindDisposer(ctx: Context, dispose: () => void): void {
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => dispose)
+  }
+}
+
 export function apply(ctx: Context, config: StandupPluginConfig = {}): void {
   const service = config.service ?? createDefaultStandupService(ctx)
 
-  registerStandupTool(ctx, service, config)
+  const disposeTool = registerStandupTool(ctx, service, config)
+  bindDisposer(ctx, disposeTool)
 
   // `/standup` requires `@deepseek-ai/dsh-commands` (available in interactive UI profiles like `web`).
   // Attach it conditionally so headless / minimal profiles still load `dsh-standup` cleanly.
+  // Bind the disposer explicitly via `ctx.effect` so disabling or hot-reloading the plugin unregisters `/standup`.
   if (typeof ctx.inject === 'function') {
     ctx.inject(['commands'], (cmdCtx) => {
-      registerStandupCommand(cmdCtx, service, config)
+      const disposeCommand = registerStandupCommand(cmdCtx, service, config)
+      bindDisposer(cmdCtx, disposeCommand)
     })
   } else {
     const commands =
       (typeof ctx.get === 'function' ? ctx.get('commands') : undefined) ??
       (ctx as unknown as { commands?: Context['commands'] }).commands
     if (commands && typeof commands.register === 'function') {
-      registerStandupCommand(ctx, service, config)
+      const disposeCommand = registerStandupCommand(ctx, service, config)
+      bindDisposer(ctx, disposeCommand)
     }
   }
 }

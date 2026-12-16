@@ -171,7 +171,9 @@ export function buildLocalReport(
   const warnings = rawWarnings.map(warning => inlineText(warning, 250))
   if (!data.isGitRepo) warnings.unshift('当前目录未检测到 Git 仓库，Git 提交与工作区变更不可用。')
   else if (commits.length === 0) warnings.push('所选时段内未采集到 Git 提交。')
-  if (sessions.length === 0) warnings.push('所选时段内未采集到本工作区的 DSH 会话。')
+  if (sessions.length === 0 && !warnings.some(w => w.includes('sessionQuery'))) {
+    warnings.push('所选时段内未采集到本工作区的 DSH 会话。')
+  }
 
   return {
     title: `${titleLabel} · ${dateTag(data.collectedAt)}`,
