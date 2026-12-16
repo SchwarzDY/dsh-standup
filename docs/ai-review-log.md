@@ -60,4 +60,8 @@
   3. 放宽模型摘要至 `maxTokens: 1024`、`15_000ms` 并在中止时关闭流迭代器；在无 TODO 时补充带“（建议）”标记的兜底建议，去重非 Git 重复告警，保留 `snake_case` 路径可读性；
   4. 取消 `.gitignore` 对 `lib/` 的忽略并随源码提交构建产物，补充覆盖上述全部场景的单元测试与 C+D+E 端到端集成测试。
 
-<!-- 人员 C 请在提交最终作业前在此下方补充一条采集层开发中的 AI 协作核查记录（#5） -->
+### #5 [2026-12-16] 将会话采集占位实现接入真实 DSH 接口（记录人：C）
+- **阶段 / 模块**：数据采集层（`src/collector/index.ts`、`src/collector/session.ts`、`src/types.ts`）
+- **AI 原本的做法或假设**：初版采集骨架虽然接收 `_ctx`，仍固定返回 `sessions: []`，并用“尚未接入”的警告占位。若直接交给简报生成层，昨天的对话和失败命令都没有可追溯的来源。
+- **人工检查发现的问题**：检查占位代码，并对照 DSH 的 `sessionQuery.listSessions()`、`readSession()` 与 `@deepseek-ai/dsh-session` 的 `SessionEventMap` 后，确认会话必须按 `header.cwd` 关联工作区、排除 `origin: 'subagent'`；用户消息、助手消息和失败的工具结果位于不同事件字段，工具失败还需通过 `callId` 关联原调用。历史失败只能作为证据，不能直接断言它仍是今天的阻碍。
+- **修正方案**：新增独立的 `session.ts`，通过 Cordis 的 `ctx.get('sessionQuery')` 读取会话；筛选同工作区会话并提取文本与失败工具结果。片段保留 `sessionId`、事件序号 `seq` 和 `kind`，供后续生成层引用原始证据；服务缺失或单条会话读取失败时返回 `warnings`，并限制读取数量与片段长度。补充模拟 `sessionQuery` 的测试，覆盖工作区筛选、失败工具关联和事件序号。
