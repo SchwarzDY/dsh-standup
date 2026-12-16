@@ -24,13 +24,40 @@
   - `--save [路径]`：导出为 `.md` 文件（默认 `standup-YYYY-MM-DD.md`）
 - **审慎降级与轻量化**：非 Git 仓库、空仓库（0 commit）、无历史会话或模型不可用时均自动降级并明确提示，不编造进展；同时兼容 DSH `web` 与 `headless` profile，无需额外前端打包依赖。
 
-## 效果演示
+## 输出示例
 
-> 待 C / D 真实采集与生成模块合入后，在此补充真实 DSH 演示截图 / GIF（建议放在 `assets/demo.gif`）。
->
-> ```markdown
-> ![dsh-standup demo](./assets/demo.gif)
-> ```
+在项目目录中执行 `/standup --save` 后的典型输出：
+
+```markdown
+# 开工简报 · 2026-12-16
+
+> 工作区：`/workspace/dsh-standup` · 模式：实时采集
+
+## 上次做到哪了（完成事项）
+- 模型摘要：已完成数据采集层、简报生成与模型润色，以及斜杠命令与导出链路整合。
+- **新功能**：generate standup reports from collected evidence（99a39a5）；gather git and DSH session evidence（26b1176）
+- **Bug 修复**：resolve DSH session cwd, collector/generator edge cases, and ship lib for GitHub install（14d1cab）
+
+## 进行中事项
+- 未提交修改：src/presentation/formatter.ts
+- 会话线索（待核对）：确认非 Git 目录与空仓库边界提示格式
+
+## 尚未解决的问题
+- **[可能已过期]** 工具 test 失败：src/collector/git.ts 空仓库报错
+  - 依据：失败后提交 14d1cab 修改了相关文件，需要复验。
+
+## 现在先接什么
+1. 补充多轮会话的回归测试（src/presentation/formatter.ts:42）
+
+## 原始出处
+- Commit `14d1cabe8a7805fd2954a7773eedc1dec732d8ac` — fix: resolve DSH session cwd, collector/generator edge cases, and ship lib for GitHub install
+- Commit `99a39a524907b8c7bf65915b1cd9a86f9f68cd93` — feat: generate standup reports from collected evidence
+- 文件 `src/presentation/formatter.ts` — 未提交修改
+- 会话 `session-8706f7af#8` — 2026-12-16T11:20:57.967Z · 确认非 Git 目录与空仓库边界提示格式
+
+---
+- 文件导出：已保存至 `/workspace/dsh-standup/standup-2026-12-16.md`
+```
 
 ## 安装方式
 
