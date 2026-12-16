@@ -22,6 +22,7 @@ export const STANDUP_USAGE = [
   '',
   '选项：',
   '- `--days <N>` / `-d <N>`   回溯最近 N 天（1~30），默认恢复最近一次工作上下文',
+  '  `--days 1` 生成开发日报，`--days 7` 生成开发周报。',
   '- `--copy` / `-c`          将生成的简报 Markdown 复制到剪贴板',
   '- `--save [路径]` / `-s`   将简报保存为 `.md` 文件（默认 `standup-YYYY-MM-DD.md`）',
   '- `--demo <场景>`          使用内置 Mock 场景预览（`normal` | `stale` | `empty` | `fallback`）',

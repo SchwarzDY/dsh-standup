@@ -40,4 +40,8 @@
   1. 在 `package.json` 中显式覆盖当前 `0.2.x` 与 `0.3.0-rc.1` 主机版本线，并将 `@deepseek-ai/dsh-commands` 设为可选 `peerDependenciesMeta` + `ctx.inject(['commands'], ...)` 条件挂载，兼顾 `web` 与 `headless` profile；
   2. Windows 剪贴板导出改用 PowerShell `Set-Clipboard` 并显式设置 `[Console]::InputEncoding = [System.Text.Encoding]::UTF8`，同时提供单测注入点验证。
 
-<!-- 人员 C 和人员 D 请在开发过程中直接在此下方继续追加 #3、#4... -->
+### #3 [2026-12-14] 核对模型流的终止状态（成员 D 模块）
+
+- 初步设计把模型调用表示为一次返回字符串的请求。对照锁定版本 `@deepseek-ai/dsh-llm@0.2.2-rc.5` 和 `@deepseek-ai/dsh-agent` 的类型声明后，确认模型路由来自 `agent.model.current()`，而 `ctx.llm.stream()` 返回增量文本与终止状态。
+- 将模型调用限制为提交标题润色。只有终止状态为 `stop` 且有文本时才展示摘要。缺少服务、超时、异常终止或空输出时保留本地 Markdown，并标明已降级。
+- 用模拟模型流验证成功、部分输出后失败、空输出、超时与取消。用临时 Git 仓库验证日报和周报的时间范围及命令传入的模型路由。

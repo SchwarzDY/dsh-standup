@@ -38,7 +38,7 @@ export function registerStandupTool(
       parameters: {
         days: {
           type: 'integer',
-          description: 'Optional lookback window in days (1-30). Omit to resume the most recent work.',
+          description: 'Lookback window (1-30 days). Use 1 for a daily report or 7 for a weekly report.',
         },
         copy: {
           type: 'boolean',
@@ -77,6 +77,7 @@ export function registerStandupTool(
           cwd,
           days,
           demo,
+          modelRoute: demo === undefined ? exec?.agent?.model?.current?.() : undefined,
           signal: exec?.signal,
         })
 

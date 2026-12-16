@@ -1,38 +1,41 @@
-/**
- * [Person D — Standup Brief Generation Core]
- *
- * Owner: Person D
- * Responsibility:
- * 1. Consume `StandupCollectedData` produced by Person C (`collectStandupData`).
- * 2. Group recent work into "上次做到哪了" (lastProgress), "尚未解决的问题" (openBlockers),
- *    and "现在先接什么" (nextSteps), preserving traceable `sources`.
- * 3. Mark stale or unconfirmed blockers explicitly (`needs-confirmation` / `possibly-stale`)
- *    instead of stating yesterday's failures as today's facts.
- * 4. Optionally polish the summary with DSH's model API, degrading gracefully to local facts
- *    (`sourceMode: 'fallback'`) if the model call fails.
- * 5. Handle edge cases: no commits, non-git workspace, no sessions.
- *
- * Until C & D merge their real implementations, this entry delegates to the deterministic
- * mock generator so Person E can develop, test, and demo the full interaction & export flow.
- */
-
 import type { Context } from '@deepseek-ai/cordis'
 import { collectStandupData } from '../collector/index.ts'
-import type { StandupOptions, StandupResult } from '../types.ts'
+import { renderStandupMarkdown } from '../presentation/formatter.ts'
+import type { StandupCollectedData, StandupOptions, StandupResult } from '../types.ts'
 import { createMockStandupResult } from './mock.ts'
+import { summarizeCommits } from './model.ts'
+import { buildLocalReport, inlineText } from './report.ts'
+
+/** Produce a report from collector data without depending on a live Git workspace. */
+export async function generateStandupFromData(
+  data: StandupCollectedData,
+  options: StandupOptions = {},
+  ctx?: Context,
+): Promise<StandupResult> {
+  options.signal?.throwIfAborted()
+  const report = buildLocalReport(data, options.days)
+  if (data.commits.length > 0) {
+    try {
+      const summary = await summarizeCommits(ctx, data.commits, options)
+      options.signal?.throwIfAborted()
+      report.sections.lastProgress.unshift(`模型摘要：${inlineText(summary, 300)}`)
+    } catch {
+      options.signal?.throwIfAborted()
+      report.sourceMode = 'fallback'
+      report.warnings.push('DSH 模型摘要不可用，已根据本地证据生成简报。')
+    }
+  }
+  return { ...report, markdown: renderStandupMarkdown(report) }
+}
 
 export async function generateStandup(
   ctx: Context | undefined,
   options: StandupOptions = {},
 ): Promise<StandupResult> {
-  // Explicit demo mode always uses deterministic mock fixtures (useful for tests & presentations).
+  options.signal?.throwIfAborted()
   if (options.demo !== undefined) {
     return createMockStandupResult(options.demo, options)
   }
 
-  // TODO(Person D): Once Person C finishes `collectStandupData`, remove the mock fallback
-  // below and build a real `StandupResult` from `collected` + `renderStandupMarkdown`.
-  void collectStandupData
-  void ctx
-  return createMockStandupResult('normal', options)
+  return generateStandupFromData(await collectStandupData(ctx, options), options, ctx)
 }
