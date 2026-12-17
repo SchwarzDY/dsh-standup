@@ -1,6 +1,6 @@
 import type {
   CollectedCommit, CollectedFileChange, CollectedSessionSnippet,
-  StandupCollectedData, StandupOptions, StandupResult, StandupSource,
+  StandupCollectedData, StandupDraft, StandupOptions, StandupSource,
 } from '../types.ts'
 
 const DAY_MS = 86_400_000
@@ -74,7 +74,7 @@ function dateTag(value: string): string {
 export function buildLocalReport(
   data: StandupCollectedData,
   days: StandupOptions['days'],
-): Omit<StandupResult, 'markdown'> {
+): StandupDraft {
   const period = days === 1 ? 'daily' : days === 7 ? 'weekly' : undefined
   const titleLabel = period === 'daily' ? '开发日报' : period === 'weekly' ? '开发周报' : '开工简报'
   const grouped = new Map<Category, string[]>()
@@ -113,7 +113,7 @@ export function buildLocalReport(
     if (shownSessions.size === 2) break
   }
 
-  const openBlockers: StandupResult['sections']['openBlockers'] = []
+  const openBlockers: StandupDraft['sections']['openBlockers'] = []
   const failures = new Set<string>()
   for (const session of sessions) {
     if (session.kind !== 'tool-failure' || !session.excerpt.trim()) continue

@@ -1,5 +1,4 @@
-import type { Context } from '@deepseek-ai/cordis';
-import type { CollectedSessionSnippet } from '../types.ts';
+import type { CollectedSessionSnippet, ServiceLookup } from '../types.ts';
 interface EventRecord {
     type: string;
     seq: number;
@@ -13,5 +12,5 @@ export interface SessionCollection {
     warnings: string[];
 }
 /** Use the public sessionQuery service; do not inspect DSH persistence files. */
-export declare function collectSessions(ctx: Context | undefined, workspace: string, from: number, signal?: AbortSignal): Promise<SessionCollection>;
+export declare function collectSessions(services: ServiceLookup | undefined, workspace: string, from: number, signal?: AbortSignal): Promise<SessionCollection>;
 export {};

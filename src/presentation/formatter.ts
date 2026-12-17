@@ -5,8 +5,8 @@
 import type {
   BlockerStatus,
   StandupBlocker,
+  StandupDraft,
   StandupExportOutcome,
-  StandupResult,
   StandupSource,
 } from '../types.ts'
 
@@ -22,7 +22,7 @@ const SOURCE_KIND_LABELS: Record<StandupSource['kind'], string> = {
   file: '文件',
 }
 
-const MODE_LABELS: Record<StandupResult['sourceMode'], string> = {
+const MODE_LABELS: Record<StandupDraft['sourceMode'], string> = {
   live: '实时采集',
   fallback: '本地降级（未使用模型摘要）',
   mock: 'Mock 演示数据',
@@ -48,10 +48,10 @@ function codeSpan(value: string): string {
 }
 
 /**
- * Render a `StandupResult` (without `markdown`) into a concise, one-screen Markdown brief
+ * Render a structured `StandupDraft` into a concise, one-screen Markdown brief
  * focused on "how to resume work right now".
  */
-export function renderStandupMarkdown(result: Omit<StandupResult, 'markdown'>): string {
+export function renderStandupMarkdown(result: StandupDraft): string {
   const lines: string[] = [
     `# ${result.title}`,
     '',

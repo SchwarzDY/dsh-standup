@@ -1,22 +1,43 @@
-import type { Context } from '@deepseek-ai/cordis'
-import type { CollectedCommit, StandupOptions } from '../types.ts'
+import type { CollectedCommit, ServiceLookup, StandupOptions } from '../types.ts'
 
 export const MODEL_SUMMARY_TIMEOUT_MS = 15_000
 export const MODEL_SUMMARY_MAX_TOKENS = 1024
 
-async function readSummary(
-  iterator: AsyncIterator<Awaited<ReturnType<Context['llm']['stream']> extends AsyncIterable<infer T> ? T : never>>,
-): Promise<string> {
+/** Minimal DSH LLM streaming port consumed by the commit summarizer. */
+interface LlmStreamChunk {
+  type: string
+  index?: number
+  text?: string
+  block?: { type: string; text?: string }
+  reason?: { kind: string }
+}
+
+interface LlmStreamPort {
+  stream(request: {
+    provider: string
+    model: string
+    system: string
+    messages: Array<{ role: 'user'; content: Array<{ type: 'text'; text: string }> }>
+    maxTokens: number
+    signal: AbortSignal
+  }): AsyncIterable<LlmStreamChunk>
+}
+
+async function readSummary(iterator: AsyncIterator<LlmStreamChunk>): Promise<string> {
   const blocks = new Map<number, string>()
   try {
     while (true) {
       const next = await iterator.next()
       if (next.done) break
       const chunk = next.value
-      if (chunk.type === 'text-delta') blocks.set(chunk.index, (blocks.get(chunk.index) ?? '') + chunk.text)
-      if (chunk.type === 'block-end' && chunk.block.type === 'text') blocks.set(chunk.index, chunk.block.text)
+      if (chunk.type === 'text-delta' && typeof chunk.index === 'number' && typeof chunk.text === 'string') {
+        blocks.set(chunk.index, (blocks.get(chunk.index) ?? '') + chunk.text)
+      }
+      if (chunk.type === 'block-end' && typeof chunk.index === 'number' && chunk.block?.type === 'text' && typeof chunk.block.text === 'string') {
+        blocks.set(chunk.index, chunk.block.text)
+      }
       if (chunk.type !== 'finish') continue
-      if (chunk.reason.kind !== 'stop') break
+      if (chunk.reason?.kind !== 'stop') break
       const text = [...blocks].sort(([a], [b]) => a - b).map(([, block]) => block).join(' ').trim()
       if (text) return text
     }
@@ -27,12 +48,12 @@ async function readSummary(
 }
 
 export async function summarizeCommits(
-  ctx: Context | undefined,
+  services: ServiceLookup | undefined,
   commits: readonly CollectedCommit[],
   { modelRoute, signal }: StandupOptions,
 ): Promise<string> {
-  const llm: Context['llm'] | undefined = ctx?.get?.('llm')
-  if (!llm || !modelRoute) throw new Error('DSH model route unavailable')
+  const llm = services?.get?.('llm') as LlmStreamPort | undefined
+  if (!llm || typeof llm.stream !== 'function' || !modelRoute) throw new Error('DSH model route unavailable')
 
   const subjects = [...commits]
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
@@ -46,7 +67,7 @@ export async function summarizeCommits(
     () => controller.abort(new Error('DSH model summary timed out')),
     MODEL_SUMMARY_TIMEOUT_MS,
   )
-  let iterator: AsyncIterator<Awaited<ReturnType<Context['llm']['stream']> extends AsyncIterable<infer T> ? T : never>> | undefined
+  let iterator: AsyncIterator<LlmStreamChunk> | undefined
   try {
     const stream = llm.stream({
       provider: modelRoute.provider,

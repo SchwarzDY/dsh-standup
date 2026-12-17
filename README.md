@@ -100,18 +100,19 @@ dsh plugin --profile web add dsh-standup
 
 ```text
 src/
-├── types.ts                  # 共享数据契约 (C -> D -> E)
-├── index.ts                  # Cordis 插件入口 (name / inject / apply)
-├── collector/                # [人员 C] Git 日志、工作区变更、DSH 会话历史采集
+├── types.ts                  # 共享数据契约与端口接口 (零外部依赖)
+├── pipeline.ts               # 装配编排层 (串联 collector -> generator -> formatter，支持 DI)
+├── index.ts                  # Cordis 插件入口 (name / inject / apply 与生命周期清理)
+├── collector/                # [人员 C] Git 日志、工作区变更、DSH 会话历史采集（仅依赖 types.ts）
 │   ├── index.ts
 │   ├── git.ts
 │   └── session.ts
-├── generator/                # [人员 D] 进展归纳、阻塞新鲜度校验、模型摘要润色与降级
+├── generator/                # [人员 D] 进展归纳、阻塞新鲜度校验、模型摘要润色（仅依赖 types.ts）
 │   ├── index.ts
-│   ├── report.ts             # 基于采集数据生成结构化简报
-│   ├── model.ts              # 使用 Agent 选定的 DSH 模型润色提交摘要
+│   ├── report.ts             # 基于采集数据生成结构化简报草稿 (StandupDraft)
+│   ├── model.ts              # 通过最小流端口调用 DSH 模型润色提交摘要
 │   └── mock.ts               # 内置 4 种 Mock 演示场景，支持并行开发与答辩回放
-└── presentation/             # [人员 E] /standup 命令、Tool 封装、格式化渲染、复制与 .md 导出
+└── presentation/             # [人员 E] /standup 命令、Tool 封装、格式化渲染与导出（仅依赖 types.ts）
     ├── args.ts
     ├── command.ts
     ├── exporter.ts

@@ -65,3 +65,15 @@
 - **AI 原本的做法或假设**：初版采集骨架虽然接收 `_ctx`，仍固定返回 `sessions: []`，并用“尚未接入”的警告占位。若直接交给简报生成层，昨天的对话和失败命令都没有可追溯的来源。
 - **人工检查发现的问题**：检查占位代码，并对照 DSH 的 `sessionQuery.listSessions()`、`readSession()` 与 `@deepseek-ai/dsh-session` 的 `SessionEventMap` 后，确认会话必须按 `header.cwd` 关联工作区、排除 `origin: 'subagent'`；用户消息、助手消息和失败的工具结果位于不同事件字段，工具失败还需通过 `callId` 关联原调用。历史失败只能作为证据，不能直接断言它仍是今天的阻碍。
 - **修正方案**：新增独立的 `session.ts`，通过 Cordis 的 `ctx.get('sessionQuery')` 读取会话；筛选同工作区会话并提取文本与失败工具结果。片段保留 `sessionId`、事件序号 `seq` 和 `kind`，供后续生成层引用原始证据；服务缺失或单条会话读取失败时返回 `warnings`，并限制读取数量与片段长度。补充模拟 `sessionQuery` 的测试，覆盖工作区筛选、失败工具关联和事件序号。
+
+### #6 [2026-12-17] 模块边界审计与装配层解耦重构（记录人：E）
+- **阶段 / 模块**：架构复盘与全仓库解耦重构（`src/types.ts`、`src/pipeline.ts`、`src/collector/`、`src/generator/`、`src/presentation/`、`test/architecture.test.mjs`）
+- **原本的实现问题**：
+  1. `src/generator/index.ts` 与 `src/generator/mock.ts` 为生成 `markdown` 字段反向 `import` 了展示层 `src/presentation/formatter.ts`；
+  2. `src/generator/index.ts` 直接 `import` 了 `src/collector/index.ts`，使领域生成模块兼任了端到端编排；
+  3. `src/collector/session.ts` 与 `src/generator/model.ts` 直接依赖 `@deepseek-ai/cordis` 的 `Context` 类型。
+- **人工检查发现的问题**：遍历扫描 `src/` 全部 14 个源文件的 `import` 依赖图后发现上述跨层与宿主耦合点。
+- **修正方案**：
+  1. 在 `src/types.ts` 中抽离 `ServiceLookup`、`StandupDraft`、`StandupCollector`、`StandupRenderer` 端口契约，令 `collector/` 和 `generator/` 彻底脱离 `@deepseek-ai/cordis` 及彼此依赖；
+  2. 新增装配编排层 `src/pipeline.ts`（提供可依赖注入的 `createStandupPipeline`），由 `pipeline.ts` 与 `src/index.ts` 统一串联 `collector → generator → formatter`；
+  3. 新增自动化架构守卫测试 `test/architecture.test.mjs`，持续断言三大业务目录零横向 `import`、`types.ts` 零外部依赖及装配层可替换注入。

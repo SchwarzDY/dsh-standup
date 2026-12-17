@@ -8,5 +8,5 @@
  * - `empty`:    Non-git directory or no recent commits/sessions.
  * - `fallback`: LLM summarization unavailable, degraded to local git/file facts.
  */
-import type { StandupDemoScenario, StandupOptions, StandupResult } from '../types.ts';
-export declare function createMockStandupResult(scenario?: StandupDemoScenario, options?: StandupOptions): StandupResult;
+import type { StandupDemoScenario, StandupDraft, StandupOptions } from '../types.ts';
+export declare function createMockStandupDraft(scenario?: StandupDemoScenario, options?: StandupOptions): StandupDraft;

@@ -1,6 +1,5 @@
 import path from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
-import type { CollectedSessionSnippet } from '../types.ts'
+import type { CollectedSessionSnippet, ServiceLookup } from '../types.ts'
 
 interface EventRecord { type: string; seq: number; time: number; data: any }
 interface SessionRecord { header: { id: string; cwd?: string; createdAt: number; origin?: string } }
@@ -62,9 +61,9 @@ export function projectSessionEvents(sessionId: string, events: EventRecord[], f
 export interface SessionCollection { sessions: CollectedSessionSnippet[]; warnings: string[] }
 
 /** Use the public sessionQuery service; do not inspect DSH persistence files. */
-export async function collectSessions(ctx: Context | undefined, workspace: string, from: number, signal?: AbortSignal): Promise<SessionCollection> {
+export async function collectSessions(services: ServiceLookup | undefined, workspace: string, from: number, signal?: AbortSignal): Promise<SessionCollection> {
   const result: SessionCollection = { sessions: [], warnings: [] }
-  const query = (ctx as unknown as { get?: (name: string) => unknown } | undefined)?.get?.('sessionQuery') as SessionQuery | undefined
+  const query = services?.get?.('sessionQuery') as SessionQuery | undefined
   if (!query || typeof query.listSessions !== 'function' || typeof query.readSession !== 'function') {
     result.warnings.push('DSH sessionQuery 服务不可用，已跳过历史会话。')
     return result

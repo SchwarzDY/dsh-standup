@@ -96,10 +96,18 @@ export interface StandupSource {
 }
 
 /**
- * Output of Person D (Generator) and input to Person E (Presentation & Export).
- * Keep fields JSON-serializable so DSH tool output validation passes cleanly.
+ * Minimal runtime service-locator port (satisfied by Cordis `Context` and plain test doubles).
+ * Keeps `collector/` and `generator/` decoupled from the concrete `@deepseek-ai/cordis` package.
  */
-export interface StandupResult {
+export interface ServiceLookup {
+  get?(name: string): unknown
+}
+
+/**
+ * Structured standup brief before Markdown serialization.
+ * Produced by Person D (`generator/`) and rendered by Person E (`presentation/formatter.ts`).
+ */
+export interface StandupDraft {
   /** Brief headline, e.g. "开工简报 · 2026-12-12". */
   title: string
   /** ISO timestamp when the brief was generated. */
@@ -125,9 +133,22 @@ export interface StandupResult {
   }
   /** Non-fatal notices (e.g. non-git workspace, no recent session, LLM unavailable fallback). */
   warnings: string[]
+}
+
+/**
+ * Rendered standup brief delivered to Person E's presentation and export layers.
+ * Keep fields JSON-serializable so DSH tool output validation passes cleanly.
+ */
+export interface StandupResult extends StandupDraft {
   /** Pre-rendered Markdown body ready to display, copy, or save as a `.md` file. */
   markdown: string
 }
+
+/** Pure renderer contract turning a structured `StandupDraft` into Markdown text. */
+export type StandupRenderer = (draft: StandupDraft) => string
+
+/** Collector contract producing normalized workspace facts for the pipeline. */
+export type StandupCollector = (options?: StandupOptions) => Promise<StandupCollectedData>
 
 /** Export options parsed from `/standup` arguments or tool parameters. */
 export interface StandupExportOptions {

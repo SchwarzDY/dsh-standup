@@ -9,8 +9,7 @@
  * - `fallback`: LLM summarization unavailable, degraded to local git/file facts.
  */
 
-import { renderStandupMarkdown } from '../presentation/formatter.ts'
-import type { StandupDemoScenario, StandupOptions, StandupResult } from '../types.ts'
+import type { StandupDemoScenario, StandupDraft, StandupOptions } from '../types.ts'
 
 function formatDateTag(date: Date): string {
   const year = date.getFullYear()
@@ -19,16 +18,16 @@ function formatDateTag(date: Date): string {
   return `${year}-${month}-${day}`
 }
 
-export function createMockStandupResult(
+export function createMockStandupDraft(
   scenario: StandupDemoScenario = 'normal',
   options: StandupOptions = {},
-): StandupResult {
+): StandupDraft {
   const now = new Date()
   const dateTag = formatDateTag(now)
   const workspace = options.cwd ?? process.cwd()
 
   if (scenario === 'empty') {
-    const base: Omit<StandupResult, 'markdown'> = {
+    return {
       title: `开工简报 · ${dateTag}`,
       generatedAt: now.toISOString(),
       workspace,
@@ -46,11 +45,10 @@ export function createMockStandupResult(
         '当前目录未检测到 Git 仓库，也未找到近期 DSH 会话记录（Mock 演示场景: empty）。',
       ],
     }
-    return { ...base, markdown: renderStandupMarkdown(base) }
   }
 
   if (scenario === 'fallback') {
-    const base: Omit<StandupResult, 'markdown'> = {
+    return {
       title: `开工简报 · ${dateTag}`,
       generatedAt: now.toISOString(),
       workspace,
@@ -80,11 +78,10 @@ export function createMockStandupResult(
         'DSH 模型摘要不可用，已自动降级为基于本地 Git 事实生成的简报（Mock 演示场景: fallback）。',
       ],
     }
-    return { ...base, markdown: renderStandupMarkdown(base) }
   }
 
   if (scenario === 'stale') {
-    const base: Omit<StandupResult, 'markdown'> = {
+    return {
       title: `开工简报 · ${dateTag}`,
       generatedAt: now.toISOString(),
       workspace,
@@ -120,11 +117,10 @@ export function createMockStandupResult(
         '当前使用 Mock 演示数据（scenario=stale）；带“[可能已过期]”标记的阻塞仅供核查，不代表今天必然失败。',
       ],
     }
-    return { ...base, markdown: renderStandupMarkdown(base) }
   }
 
   // Default: `normal`
-  const base: Omit<StandupResult, 'markdown'> = {
+  return {
     title: `开工简报 · ${dateTag}`,
     generatedAt: now.toISOString(),
     workspace,
@@ -156,5 +152,4 @@ export function createMockStandupResult(
       '当前返回 Mock 演示简报（C/D 真实模块尚未合入）；可使用 `/standup --demo stale|empty|fallback` 预览其他边界状态。',
     ],
   }
-  return { ...base, markdown: renderStandupMarkdown(base) }
 }

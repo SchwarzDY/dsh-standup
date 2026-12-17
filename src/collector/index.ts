@@ -1,13 +1,12 @@
 /** Person C: collect facts without making progress or blocker judgments. */
-import type { Context } from '@deepseek-ai/cordis'
-import type { StandupCollectedData, StandupOptions } from '../types.ts'
+import type { ServiceLookup, StandupCollectedData, StandupOptions } from '../types.ts'
 import { collectGit } from './git.ts'
 import { collectSessions } from './session.ts'
 
 export const DEFAULT_STANDUP_DAYS = 3
 
 export async function collectStandupData(
-  ctx: Context | undefined,
+  services: ServiceLookup | undefined,
   options: StandupOptions = {},
 ): Promise<StandupCollectedData> {
   const workspace = options.cwd ?? process.cwd()
@@ -15,7 +14,7 @@ export async function collectStandupData(
   const from = Date.now() - days * 24 * 60 * 60 * 1000
   const [git, session] = await Promise.all([
     collectGit(workspace, from, options.signal),
-    collectSessions(ctx, workspace, from, options.signal),
+    collectSessions(services, workspace, from, options.signal),
   ])
   return {
     workspace: git.root ?? workspace,
